@@ -81,5 +81,6 @@ def load_corpus(corpus_dir: Path) -> list[Chunk]:
         raise FileNotFoundError(f"no .md documents in {corpus_dir}")
     chunks: list[Chunk] = []
     for path in files:
-        chunks.extend(chunk_markdown(path.stem, path.read_text(encoding="utf-8"), path.name))
+        text = path.read_text(encoding="utf-8")
+        chunks.extend(chunk_markdown(slug(path.stem), text, path.name))
     return chunks

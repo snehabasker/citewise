@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-azure = ["azure-identity>=1.17"]
+azure = ["azure-identity>=1.17", "azure-storage-blob>=12.20"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]

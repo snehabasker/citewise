@@ -71,16 +71,15 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 1 if missing else 0
 
 
-def cmd_index_azure(args: argparse.Namespace) -> int:
-    from citewise.chunk import load_corpus
+def cmd_sync_azure(args: argparse.Namespace) -> int:
     from citewise.factory import azure_index
+    from citewise.sync import sync_corpus
 
     s = _settings(args)
     index = azure_index(s, with_vectors=not args.no_vectors)
-    index.create_or_update_index()
-    n = index.upload(load_corpus(s.corpus_dir))
-    print(f"indexed {n} chunks into {s.azure_search_index} "
-          f"({'hybrid' if index.embed else 'keyword only'})")
+    docs = {p.name: p.read_text(encoding="utf-8") for p in sorted(s.corpus_dir.glob("*.md"))}
+    result = sync_corpus(docs, index)
+    print(f"{s.azure_search_index} ({'hybrid' if index.embed else 'keyword only'}): {result}")
     return 0
 
 
@@ -114,9 +113,10 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check", help="offline: gold ids exist in the corpus")
     c.set_defaults(fn=cmd_check)
 
-    i = sub.add_parser("index-azure", help="create/update the Azure AI Search index and upload")
+    i = sub.add_parser("sync-azure",
+                       help="make the Azure AI Search index match the local corpus")
     i.add_argument("--no-vectors", action="store_true", help="keyword index, no embeddings")
-    i.set_defaults(fn=cmd_index_azure)
+    i.set_defaults(fn=cmd_sync_azure)
 
     sv = sub.add_parser("serve", help="run the HTTP API")
     sv.add_argument("--host", default="127.0.0.1")

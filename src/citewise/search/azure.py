@@ -39,7 +39,7 @@ def entra_auth(credential) -> AuthHeaders:  # azure.identity credential
 
 def index_schema(name: str, dims: int | None, semantic: bool = False) -> dict:
     fields: list[dict] = [
-        {"name": "id", "type": "Edm.String", "key": True, "filterable": True},
+        {"name": "id", "type": "Edm.String", "key": True, "filterable": True, "sortable": True},
         {"name": "doc_id", "type": "Edm.String", "filterable": True, "facetable": True},
         {"name": "doc_title", "type": "Edm.String", "searchable": True},
         {"name": "section", "type": "Edm.String", "searchable": True},
@@ -141,6 +141,30 @@ class AzureSearchIndex:
                 raise AzureSearchError(f"{len(failed)} documents failed: {failed[:3]}")
             done += len(batch)
         return done
+
+    def list_ids(self, page: int = 1000) -> set[str]:
+        ids: set[str] = set()
+        skip = 0
+        while True:
+            body = self._request("POST", f"/indexes/{self.index}/docs/search",
+                                 {"search": "*", "select": "id", "top": page, "skip": skip,
+                                  "orderby": "id"})
+            rows = body.get("value", [])
+            ids.update(r["id"] for r in rows)
+            if len(rows) < page:
+                return ids
+            skip += page
+
+    def delete(self, ids: Iterable[str], batch_size: int = 500) -> int:
+        items = sorted(ids)
+        for start in range(0, len(items), batch_size):
+            docs = [{"@search.action": "delete", "id": i}
+                    for i in items[start : start + batch_size]]
+            body = self._request("POST", f"/indexes/{self.index}/docs/index", {"value": docs})
+            failed = [r for r in body.get("value", []) if not r.get("status", False)]
+            if failed:
+                raise AzureSearchError(f"{len(failed)} deletes failed: {failed[:3]}")
+        return len(items)
 
     def query_body(self, query: str, k: int) -> dict:
         body: dict = {"search": query, "top": k, "select": _SELECT}

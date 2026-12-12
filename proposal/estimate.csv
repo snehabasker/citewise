@@ -1,0 +1,11 @@
+workstream,optimistic_pd,most_likely_pd,pessimistic_pd,pert_expected_pd,pert_sd_pd,assumptions
+Discovery and requirements,2,3,5,3.2,0.50,two workshops; policy inventory; eval set draft with owners
+Azure foundation and IaC,3,5,8,5.2,0.83,client subscription ready; no private networking in phase 1
+Ingestion and indexing,4,6,10,6.3,1.00,SharePoint or Blob source; documents in Word/Markdown/PDF with text layer
+Retrieval and answer pipeline,5,8,12,8.2,1.17,hybrid search + semantic ranker; citations and refusals enforced
+Evaluation set and harness,3,5,8,5.2,0.83,80-100 questions incl. unanswerable and injection cases; CI gate
+Chat UI integration (Teams or web),3,5,9,5.3,1.00,Teams app with Entra ID SSO; admin approval by client
+"Security, privacy and AI Act",2,4,6,4.0,0.67,threat model; DPIA input; Art. 50 transparency; works council note
+Pilot support and iteration,4,6,10,6.3,1.00,4 weeks; 50 users; weekly review of failures
+Project management and handover,3,4,6,4.2,0.50,runbook; AI literacy session; handover to client IT
+TOTAL,29,46,74,47.8,2.59,sd assumes independent workstreams; quote 50 pd (~P80)

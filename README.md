@@ -24,12 +24,12 @@ uncited answer all become a refusal with a machine-readable `reason`, never a gu
 | Milestone | State |
 |---|---|
 | **M1** core pipeline, local baseline, eval set, Azure clients (tested on mocks), API | done |
-| **M2** Bicep: AI Search, Azure OpenAI, Storage, Container Apps, Functions, managed identity; live eval | next (needs an Azure subscription) |
-| **M3** Functions blob-trigger ingestion, Container Apps deploy, CI | planned |
-| **M4** EU AI Act assessment, client proposal and estimate | planned |
+| **M2** Bicep ([infra/main.bicep](infra/main.bicep)): AI Search, Azure OpenAI (EU Data Zone), Storage, Functions (Flex Consumption), Container Apps + ACR, App Insights; managed identity, local auth off. Index sync with pruning; Function app; Dockerfile | written and unit-tested; **Bicep not yet compiled, nothing deployed** |
+| **M3** live deploy + Azure eval numbers ([runbook](docs/deploy.md)), CI | next (needs an Azure subscription) |
+| **M4** [EU AI Act assessment](docs/ai-act.md), [client proposal](proposal/proposal.md) + [estimate](proposal/estimate.csv) | done (draft) |
 
 Azure code paths are unit-tested against `httpx.MockTransport` only, and have **not yet
-run against a live Azure resource**. That's M2.
+run against a live Azure resource**. That's M3.
 
 ## Results (offline baseline: local BM25 + extractive)
 
@@ -61,7 +61,7 @@ py -3.11 -m venv .venv; .\.venv\Scripts\python.exe -m pip install -e ".[dev,azur
 With Azure (copy `.env.example` to `.env`):
 
 ```powershell
-.\.venv\Scripts\citewise.exe index-azure                  # create/update index + upload (idempotent)
+.\.venv\Scripts\citewise.exe sync-azure                   # create/update index, upsert, prune stale (idempotent)
 .\.venv\Scripts\citewise.exe eval --search azure --llm azure --split test
 ```
 
