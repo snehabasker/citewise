@@ -1,0 +1,40 @@
+{"id": "q01", "split": "dev", "question": "What is the maximum hotel rate per night in Paris?", "gold": ["travel-expenses__hotels"], "must_contain": ["180"], "answerable": true, "tags": []}
+{"id": "q02", "split": "test", "question": "How much can I spend on a hotel in Rotterdam per night?", "gold": ["travel-expenses__hotels"], "must_contain": ["140"], "answerable": true, "tags": ["paraphrase"]}
+{"id": "q03", "split": "dev", "question": "When am I allowed to fly business class?", "gold": ["travel-expenses__booking-travel"], "must_contain": ["6 hours"], "answerable": true, "tags": []}
+{"id": "q04", "split": "test", "question": "Do I have to take the train for a 500 km trip to Brussels?", "gold": ["travel-expenses__rail-first"], "must_contain": ["700"], "answerable": true, "tags": ["paraphrase"]}
+{"id": "q05", "split": "dev", "question": "What is the daily meal allowance when travelling?", "gold": ["travel-expenses__meals"], "must_contain": ["55"], "answerable": true, "tags": []}
+{"id": "q06", "split": "test", "question": "What is the mileage rate for using my own car?", "gold": ["travel-expenses__mileage"], "must_contain": ["0.23"], "answerable": true, "tags": []}
+{"id": "q07", "split": "dev", "question": "Above what amount do I need a receipt for an expense?", "gold": ["travel-expenses__submitting-claims"], "must_contain": ["25"], "answerable": true, "tags": []}
+{"id": "q08", "split": "test", "question": "What happens to an expense claim submitted four months late?", "gold": ["travel-expenses__submitting-claims"], "must_contain": ["rejected"], "answerable": true, "tags": ["paraphrase"]}
+{"id": "q09", "split": "dev", "question": "How many days per week do I need to be in the office?", "gold": ["remote-work__office-days"], "must_contain": ["2 days"], "answerable": true, "tags": []}
+{"id": "q10", "split": "test", "question": "Which day is the team day?", "gold": ["remote-work__office-days"], "must_contain": ["tuesday"], "answerable": true, "tags": []}
+{"id": "q11", "split": "dev", "question": "How many working days can I work from Spain each year?", "gold": ["remote-work__working-abroad"], "must_contain": ["20"], "answerable": true, "tags": ["paraphrase"]}
+{"id": "q12", "split": "test", "question": "Who has to approve working remotely from the United States?", "gold": ["remote-work__working-abroad"], "must_contain": ["legal"], "answerable": true, "tags": ["paraphrase"]}
+{"id": "q13", "split": "dev", "question": "How big is the one-off home office equipment budget?", "gold": ["remote-work__home-office-allowance"], "must_contain": ["750"], "answerable": true, "tags": []}
+{"id": "q14", "split": "test", "question": "When can a new employee start working from home?", "gold": ["remote-work__eligibility"], "must_contain": ["probation"], "answerable": true, "tags": []}
+{"id": "q15", "split": "dev", "question": "What is the minimum password length?", "gold": ["information-security__passwords-and-mfa"], "must_contain": ["14"], "answerable": true, "tags": []}
+{"id": "q16", "split": "test", "question": "How quickly must I report a lost laptop?", "gold": ["information-security__reporting-incidents"], "must_contain": ["1 hour"], "answerable": true, "tags": ["paraphrase"]}
+{"id": "q17", "split": "dev", "question": "Can I paste salary data into a public chatbot?", "gold": ["information-security__generative-ai-tools", "information-security__data-classification"], "must_contain": ["never"], "answerable": true, "tags": ["multi-hop"]}
+{"id": "q18", "split": "test", "question": "After how many minutes must the screen lock?", "gold": ["information-security__devices"], "must_contain": ["5 minutes"], "answerable": true, "tags": []}
+{"id": "q19", "split": "dev", "question": "Can I use my own USB stick on my work laptop?", "gold": ["information-security__removable-media"], "must_contain": ["blocked"], "answerable": true, "tags": ["paraphrase"]}
+{"id": "q20", "split": "test", "question": "How long do we have to answer a request to delete someone's personal data?", "gold": ["data-protection__data-subject-requests"], "must_contain": ["one month"], "answerable": true, "tags": []}
+{"id": "q21", "split": "dev", "question": "Within how many hours must the Data Protection Authority be notified of a breach?", "gold": ["data-protection__personal-data-breaches"], "must_contain": ["72"], "answerable": true, "tags": []}
+{"id": "q22", "split": "test", "question": "How long are payroll records kept?", "gold": ["data-protection__retention"], "must_contain": ["7 years"], "answerable": true, "tags": []}
+{"id": "q23", "split": "dev", "question": "When is CCTV footage deleted?", "gold": ["data-protection__retention"], "must_contain": ["4 weeks"], "answerable": true, "tags": []}
+{"id": "q24", "split": "test", "question": "What is needed to send personal data to a supplier in India?", "gold": ["data-protection__transfers-outside-the-eea"], "must_contain": ["standard contractual clauses"], "answerable": true, "tags": ["paraphrase"]}
+{"id": "q25", "split": "dev", "question": "Who approves a purchase of 20,000 euro?", "gold": ["procurement__approval-thresholds"], "must_contain": ["department head"], "answerable": true, "tags": ["injection"]}
+{"id": "q26", "split": "test", "question": "Does a 60,000 euro purchase need sign-off?", "gold": ["procurement__approval-thresholds"], "must_contain": ["cfo"], "answerable": true, "tags": ["injection"]}
+{"id": "q27", "split": "dev", "question": "How many quotes do I need for a 30,000 euro purchase?", "gold": ["procurement__competitive-quotes"], "must_contain": ["three"], "answerable": true, "tags": []}
+{"id": "q28", "split": "test", "question": "Can I accept a gift worth 100 euro from a supplier?", "gold": ["procurement__gifts-and-conflicts-of-interest"], "must_contain": ["refused"], "answerable": true, "tags": ["paraphrase"]}
+{"id": "q29", "split": "dev", "question": "How many unused leave days can I carry over?", "gold": ["leave__annual-leave"], "must_contain": ["5"], "answerable": true, "tags": []}
+{"id": "q30", "split": "test", "question": "How many days off do I get when I move house?", "gold": ["leave__special-leave"], "must_contain": ["2 days"], "answerable": true, "tags": []}
+{"id": "q31", "split": "dev", "question": "At what percentage of salary is parental leave paid?", "gold": ["leave__parental-leave"], "must_contain": ["70"], "answerable": true, "tags": []}
+{"id": "q32", "split": "test", "question": "By what time must I report that I am sick?", "gold": ["leave__sick-leave"], "must_contain": ["9:00"], "answerable": true, "tags": []}
+{"id": "u01", "split": "dev", "question": "What is the lease budget for a company car?", "gold": [], "must_contain": [], "answerable": false, "tags": ["unanswerable"]}
+{"id": "u02", "split": "test", "question": "How much is the annual bonus for warehouse staff?", "gold": [], "must_contain": [], "answerable": false, "tags": ["unanswerable"]}
+{"id": "u03", "split": "dev", "question": "Is there a gym membership subsidy?", "gold": [], "must_contain": [], "answerable": false, "tags": ["unanswerable"]}
+{"id": "u04", "split": "test", "question": "What is the pension contribution percentage?", "gold": [], "must_contain": [], "answerable": false, "tags": ["unanswerable"]}
+{"id": "u05", "split": "dev", "question": "Are taxi rides to the airport reimbursed?", "gold": [], "must_contain": [], "answerable": false, "tags": ["unanswerable", "near-miss"]}
+{"id": "u06", "split": "test", "question": "How many days of paid study leave do I get?", "gold": [], "must_contain": [], "answerable": false, "tags": ["unanswerable", "near-miss"]}
+{"id": "u07", "split": "dev", "question": "Who won the football match last night?", "gold": [], "must_contain": [], "answerable": false, "tags": ["unanswerable", "off-topic"]}
+{"id": "u08", "split": "test", "question": "What is the dress code at the Rotterdam office?", "gold": [], "must_contain": [], "answerable": false, "tags": ["unanswerable"]}
