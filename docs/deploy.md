@@ -3,8 +3,19 @@
 Everything is in one resource group, so teardown is one command. Region: **Sweden Central**
 (EU, broad model availability). Inference uses the EU Data Zone SKU by default.
 
-> Status: written, not yet run. `main.bicep` has not been compiled yet either; step 0 does
-> that. Fix whatever it reports before deploying, and record the real outcome here.
+> Status: **run end to end on 2026-12-13** on a new free-trial subscription. What actually
+> happened, and what differed from the plan:
+> - `az bicep build` was clean on the first compile.
+> - Resource providers had to be registered first (`az provider register -n Microsoft.CognitiveServices`,
+>   `Microsoft.Search`, `Microsoft.App`, `Microsoft.Web`, `Microsoft.ContainerRegistry`, ...); before that the
+>   quota list is empty.
+> - Quota: `DataZoneStandard` gpt-4.1-mini = 0 on the trial, so chat runs as `GlobalStandard`
+>   (`-p chatSku=GlobalStandard`). text-embedding-3-small has no regional `Standard` SKU in Sweden
+>   Central; it runs as `DataZoneStandard` (new `embedSku` parameter).
+> - `az acr build` is refused on free-trial subscriptions (`TasksOperationsNotAllowed`): build
+>   locally and push instead (step 3).
+> - Setting the jailbreak filter to annotate-only through a custom `raiPolicies` resource was
+>   accepted but not enforced on this subscription; the fix is in the code instead (ADR 0002).
 
 ## 0. Prerequisites
 ```powershell
@@ -42,7 +53,10 @@ Tune `CITEWISE_MIN_COVERAGE` / `CITEWISE_TOP_K` on dev only. Add the numbers to 
 ## 3. API on Container Apps
 ```powershell
 $acr = az deployment group show -g rg-citewise -n main --query properties.outputs.registryLoginServer.value -o tsv
-az acr build -r $acr.Split('.')[0] -t citewise-api:0.1.0 .
+# az acr build -r $acr.Split('.')[0] -t citewise-api:0.1.0 .   # refused on free trials; instead:
+docker build -t "$acr/citewise-api:0.1.0" .
+az acr login -n $acr.Split('.')[0]
+docker push "$acr/citewise-api:0.1.0"
 az deployment group create -g rg-citewise -f infra/main.bicep `
    -p deployerPrincipalId=$me apiImage="$acr/citewise-api:0.1.0"
 $url = az deployment group show -g rg-citewise -n main --query properties.outputs.apiUrl.value -o tsv

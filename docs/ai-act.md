@@ -63,7 +63,11 @@ scope ever grows:
   surgery…"). So:
   - log question text only with a short retention period, or not at all;
   - keep no user identity in the eval or analytics logs;
-  - pin inference to the EU (Azure OpenAI Data Zone deployment, Sweden Central);
+  - pin inference to the EU (Azure OpenAI Data Zone deployment, Sweden Central). **Gap in
+    the demo deployment:** the free trial has no DataZoneStandard quota for gpt-4.1-mini, so
+    chat runs as GlobalStandard and prompts may be processed outside the EU. Embeddings are
+    DataZoneStandard. A production deployment must get Data Zone quota before real questions
+    are sent;
   - record the system in the processing register;
   - the DPO decides whether a DPIA is needed.
 - **Works council (Dutch WOR art. 27).** A system that can monitor employees needs the

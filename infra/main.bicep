@@ -25,8 +25,15 @@ param semanticSearch string = 'disabled'
 @allowed(['DataZoneStandard', 'GlobalStandard', 'Standard'])
 param chatSku string = 'DataZoneStandard'
 
+@description('Lexical answerability gate for the Azure (hybrid + LLM) pipeline; 0.3 was chosen on the dev split (docs/eval.md).')
+param minCoverage string = '0.3'
+
 param chatModel string = 'gpt-4.1-mini'
 param chatModelVersion string = '2025-04-14'
+@description('Embedding deployment SKU. Sweden Central offers text-embedding-3-small only as DataZoneStandard or GlobalStandard (no regional Standard).')
+@allowed(['DataZoneStandard', 'GlobalStandard', 'Standard'])
+param embedSku string = 'DataZoneStandard'
+
 param embedModel string = 'text-embedding-3-small'
 param embedModelVersion string = '1'
 
@@ -129,7 +136,7 @@ resource embedDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-
   parent: openai
   name: embedModel
   dependsOn: [chatDeployment]
-  sku: { name: 'Standard', capacity: embedCapacity }
+  sku: { name: embedSku, capacity: embedCapacity }
   properties: {
     model: { format: 'OpenAI', name: embedModel, version: embedModelVersion }
   }
@@ -271,6 +278,7 @@ var appEnv = [
   { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
   { name: 'CITEWISE_SEARCH', value: 'azure' }
   { name: 'CITEWISE_LLM', value: 'azure' }
+  { name: 'CITEWISE_MIN_COVERAGE', value: minCoverage }
   { name: 'AZURE_SEARCH_ENDPOINT', value: 'https://${search.name}.search.windows.net' }
   { name: 'AZURE_SEARCH_INDEX', value: 'citewise-chunks' }
   { name: 'AZURE_SEARCH_SEMANTIC', value: (searchSku != 'free' && semanticSearch != 'disabled') ? '1' : '0' }
