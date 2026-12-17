@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from citewise.answer import Answer, ask
 from citewise.chunk import load_corpus
 from citewise.config import Settings
-from citewise.llm import Answerer
+from citewise.llm import MAX_RETRIES, Answerer
 from citewise.search import Searcher
 
 FIXED_LLMS = ("extractive", "azure")
@@ -76,7 +76,8 @@ def _async_openai_client(settings: Settings):
     if settings.azure_openai_key:
         return AsyncAzureOpenAI(azure_endpoint=settings.azure_openai_endpoint,
                                 api_key=settings.azure_openai_key,
-                                api_version=settings.azure_openai_api_version)
+                                api_version=settings.azure_openai_api_version,
+                                max_retries=MAX_RETRIES)
     from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 
     from citewise.llm.azure_openai import COGNITIVE_SCOPE
@@ -84,7 +85,8 @@ def _async_openai_client(settings: Settings):
     provider = get_bearer_token_provider(DefaultAzureCredential(), COGNITIVE_SCOPE)
     return AsyncAzureOpenAI(azure_endpoint=settings.azure_openai_endpoint,
                             azure_ad_token_provider=provider,
-                            api_version=settings.azure_openai_api_version)
+                            api_version=settings.azure_openai_api_version,
+                            max_retries=MAX_RETRIES)
 
 
 def build_runner(settings: Settings):

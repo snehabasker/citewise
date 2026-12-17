@@ -36,7 +36,8 @@ Annex III §4:
 - ranking or screening candidates or employees.
 
 The design blocks the obvious paths. The agent has no action tools ([ADR 0001](adr/0001-fail-closed.md)
-covers refusals), and logs are not linked to identities (see §5).
+covers refusals), and ordinary question logs are not linked to identities (see §5). The one
+exception since v2 is security events (blocked attacks), described in §5.
 
 ## 4. Obligations and how the build meets them
 | Obligation | Applies from | Control in this repo / delivery |
@@ -62,7 +63,15 @@ scope ever grows:
 - **GDPR.** The policies hold no personal data, but questions can ("my sick leave after
   surgery…"). So:
   - log question text only with a short retention period, or not at all;
-  - keep no user identity in the eval or analytics logs;
+  - keep no user identity in the eval or analytics logs. Traces (`citewise.ask` spans) carry
+    backend, outcome and counts, not question text and not the caller;
+  - **security events are the exception (v2).** When Prompt Shields blocks a question as an
+    attack, the event records the caller (Entra principal, or IP) and the first 200
+    characters of the question, so Sentinel can raise an incident on repeated attempts.
+    Purpose: security of the system (GDPR art. 6(1)(f), legitimate interest; NIS2). Scope:
+    blocked attacks only, never ordinary questions. Retention: 30 days (workspace setting).
+    Access: the security team. This must go into the processing register and the
+    works-council agreement below; the DPIA question should cover it explicitly;
   - pin inference to the EU (Azure OpenAI Data Zone deployment, Sweden Central). **Gap in
     the demo deployment:** the free trial has no DataZoneStandard quota for gpt-4.1-mini, so
     chat runs as GlobalStandard and prompts may be processed outside the EU. Embeddings are
@@ -71,10 +80,14 @@ scope ever grows:
   - record the system in the processing register;
   - the DPO decides whether a DPIA is needed.
 - **Works council (Dutch WOR art. 27).** A system that can monitor employees needs the
-  works council's consent. Not logging identities keeps the assistant clearly outside that.
-  Inform the council anyway, because transparency makes adoption easier.
-- **Security / NIS2.** Prompt injection via documents is tested (eval tag `injection`).
-  Write access to the corpus container is limited to policy owners.
+  works council's consent. Not logging identities on ordinary questions keeps the assistant
+  outside that; the v2 security events (attack attempts, with the caller) are closer to the
+  line and should be agreed with the council explicitly, with the purpose limitation that they
+  are used for security incidents only, never for performance or conduct reviews.
+- **Security / NIS2.** Prompt injection via documents is tested (eval tag `injection`) and
+  screened at run time by Prompt Shields (document attacks are flagged and raise a Sentinel
+  incident, docs/genaiops.md). Write access to the corpus container is limited to policy
+  owners.
 
 ## 6. Open questions for the client
 1. Will anyone want to use the logs to "see what employees are worried about"? If so,

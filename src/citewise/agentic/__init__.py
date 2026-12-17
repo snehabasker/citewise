@@ -23,8 +23,8 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from citewise import events
-from citewise.answer import REFUSAL_TEXT, Answer, finalize
-from citewise.llm import AnswerError, Draft, Source
+from citewise.answer import REFUSAL_TEXT, Answer, finalize, log
+from citewise.llm import AnswerError, Draft, Source, error_reason
 from citewise.llm.azure_openai import render_sources
 from citewise.search import Searcher
 from citewise.shields import PromptShields, ShieldError
@@ -128,9 +128,10 @@ def ask_agentic(
     try:
         draft = runner.run(question, ledger)
     except AnswerError as exc:
+        log.warning("agent run failed (%s): %s", error_reason(exc), exc)
         if "content_filter" in str(exc):
             events.security_event(events.CONTENT_FILTER, client=client)
-        return Answer(question, REFUSAL_TEXT, True, "model_error",
+        return Answer(question, REFUSAL_TEXT, True, error_reason(exc),
                       retrieved=[s.chunk.id for s in ledger.sources])
     retrieved = [s.chunk.id for s in ledger.sources]
     if not ledger.sources:

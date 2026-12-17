@@ -24,7 +24,7 @@ from citewise.agentic import (
     SourceLedger,
     parse_draft,
 )
-from citewise.llm import AnswerError, Draft
+from citewise.llm import MAX_RETRIES, AnswerError, Draft
 from citewise.llm.azure_openai import ANSWER_SCHEMA
 
 
@@ -122,4 +122,4 @@ def build_foundry_runner(endpoint: str, agent_name: str, check_version: bool = T
             raise RuntimeError(
                 f"hosted agent {agent_name!r} has prompt_version {found!r}, code has "
                 f"{AGENT_PROMPT_VERSION!r}: run `citewise foundry-agent` to publish it")
-    return FoundryRunner(project.get_openai_client(), agent_name)
+    return FoundryRunner(project.get_openai_client(max_retries=MAX_RETRIES), agent_name)

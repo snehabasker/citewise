@@ -45,7 +45,7 @@ param embedModel string = 'text-embedding-3-small'
 param embedModelVersion string = '1'
 
 @description('Deployment capacity in thousands of tokens per minute.')
-param chatCapacity int = 20
+param chatCapacity int = 100
 param embedCapacity int = 20
 
 @description('API container image. Leave the default for the first deploy, then push to ACR and redeploy.')

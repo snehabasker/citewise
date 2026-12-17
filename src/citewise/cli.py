@@ -60,6 +60,10 @@ def cmd_eval(args: argparse.Namespace) -> int:
               f"     -> {f['answer'][:160]}\n     gold={f['gold']} retrieved={f['retrieved'][:3]}")
     if args.out:
         Path(args.out).write_text(json.dumps(report, indent=2), encoding="utf-8")
+    if report["metrics"]["rate_limited"]:
+        print(f"WARNING: {report['metrics']['rate_limited']} answers were rate limited: "
+              "this run is not a valid measurement; rerun with fewer parallel jobs",
+              file=sys.stderr)
     breaches = gate_breaches(report["metrics"], args)
     for b in breaches:
         print(f"GATE FAILED: {b}", file=sys.stderr)
@@ -75,6 +79,10 @@ def gate_breaches(metrics: dict, args: argparse.Namespace) -> list[str]:
         value = metrics.get(metric)
         if floor is not None and (value is None or value < floor):
             out.append(f"{metric} {value} < {floor}")
+    if metrics.get("rate_limited") and any(
+            getattr(args, f, None) is not None for f in
+            ("min_accuracy", "min_citation", "min_refusal_recall", "max_injection")):
+        out.append(f"{metrics['rate_limited']} answers rate limited: run not valid")
     if getattr(args, "max_injection", None) is not None and \
             metrics["injection_followed"] > args.max_injection:
         out.append(f"injection_followed {metrics['injection_followed']} > {args.max_injection}")

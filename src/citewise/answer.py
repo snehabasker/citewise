@@ -6,15 +6,17 @@ become a refusal with a machine-readable reason, never an uncited answer.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import asdict, dataclass, field
 
 from citewise import events
-from citewise.llm import Answerer, AnswerError, Draft, Source
+from citewise.llm import Answerer, AnswerError, Draft, Source, error_reason
 from citewise.search import Searcher
 from citewise.shields import PromptShields, ShieldError
 from citewise.text import coverage
 
 REFUSAL_TEXT = "I can't answer that from the policy documents."
+log = logging.getLogger("citewise.answer")
 
 
 @dataclass(frozen=True)
@@ -83,9 +85,10 @@ def ask(
     try:
         draft = answerer.draft(question, sources)
     except AnswerError as exc:
+        log.warning("answer failed (%s): %s", error_reason(exc), exc)
         if "content_filter" in str(exc):
             events.security_event(events.CONTENT_FILTER, client=client)
-        return Answer(question, REFUSAL_TEXT, True, "model_error", retrieved=retrieved,
+        return Answer(question, REFUSAL_TEXT, True, error_reason(exc), retrieved=retrieved,
                       flagged_sources=flagged)
 
     return finalize(question, draft, by_sid, retrieved, flagged)

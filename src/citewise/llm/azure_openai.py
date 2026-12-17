@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 
-from citewise.llm import AnswerError, Draft, Source
+from citewise.llm import MAX_RETRIES, AnswerError, Draft, Source
 
 PROMPT_VERSION = "2"
 COGNITIVE_SCOPE = "https://cognitiveservices.azure.com/.default"
@@ -59,7 +59,7 @@ def make_client(endpoint: str, api_version: str, api_key: str | None = None, htt
 
     if api_key:
         return AzureOpenAI(azure_endpoint=endpoint, api_key=api_key, api_version=api_version,
-                           http_client=http_client)
+                           http_client=http_client, max_retries=MAX_RETRIES)
     try:
         from azure.identity import DefaultAzureCredential, get_bearer_token_provider
     except ImportError as exc:  # pragma: no cover - depends on the optional extra
@@ -67,7 +67,8 @@ def make_client(endpoint: str, api_version: str, api_key: str | None = None, htt
                            "(pip install -e .[azure])") from exc
     provider = get_bearer_token_provider(DefaultAzureCredential(), COGNITIVE_SCOPE)
     return AzureOpenAI(azure_endpoint=endpoint, azure_ad_token_provider=provider,
-                       api_version=api_version, http_client=http_client)
+                       api_version=api_version, http_client=http_client,
+                       max_retries=MAX_RETRIES)
 
 
 class AzureOpenAIAnswerer:

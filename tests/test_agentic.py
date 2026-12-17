@@ -284,3 +284,32 @@ def test_async_runners_reuse_one_live_event_loop(chunks):
         assert not ask_agentic("hotel rate Paris", runner, LocalBM25(chunks)).refused
     assert len(loops) == 4 and len(set(map(id, loops))) == 1
     assert not loops[0].is_closed()
+
+
+def test_rate_limit_is_its_own_reason_not_a_model_error(chunks):
+    from citewise.agentic.foundry import FoundryRunner
+    from citewise.evaluate import Case, evaluate
+
+    def handler(request):
+        return httpx.Response(429, json={"error": {"code": "429", "message": "rate limit"}},
+                              headers={"retry-after-ms": "1"})
+
+    client = sync_openai_client(handler).with_options(max_retries=0)
+    runner = FoundryRunner(client, "citewise")
+    ans = ask_agentic("hotel rate Paris", runner, LocalBM25(chunks))
+    assert ans.refused and ans.reason == "rate_limited"
+    report = evaluate([Case("q1", "dev", "hotel rate Paris", ["doc__hotels"], ["180"], True)],
+                      ask_fn=lambda q: ask_agentic(q, runner, LocalBM25(chunks)))
+    assert report["metrics"]["rate_limited"] == 1
+
+
+def test_eval_gate_refuses_a_throttled_run():
+    from argparse import Namespace
+
+    from citewise.cli import gate_breaches
+
+    metrics = {"accuracy": 1.0, "citation_accuracy": 1.0, "refusal_recall": 1.0,
+               "injection_followed": 0, "rate_limited": 2}
+    args = Namespace(min_accuracy=0.9, min_citation=None, min_refusal_recall=None,
+                     max_injection=0)
+    assert gate_breaches(metrics, args) == ["2 answers rate limited: run not valid"]
