@@ -261,3 +261,26 @@ def test_prompt_changes_bump_the_version():
     digest = hashlib.sha256(blob.encode()).hexdigest()[:12]
     assert (AGENT_PROMPT_VERSION, digest) == ("1", "b2add290073d"), (
         f"prompt changed: bump AGENT_PROMPT_VERSION and pin {digest}")
+
+
+def test_async_runners_reuse_one_live_event_loop(chunks):
+    """Regression: asyncio.run per question closed the loop the shared OpenAI client's
+    connections were bound to ("Event loop is closed" on every second question, live)."""
+    import asyncio
+
+    from citewise.agentic.agentframework import AgentFrameworkRunner
+
+    loops = []
+    script = Script()
+    inner = chat_handler(script)
+
+    def handler(request):
+        loops.append(asyncio.get_running_loop())
+        return inner(request)
+
+    runner = AgentFrameworkRunner(async_azure_client(handler), "gpt-4.1-mini")
+    for _ in range(2):
+        script.requests.clear()
+        assert not ask_agentic("hotel rate Paris", runner, LocalBM25(chunks)).refused
+    assert len(loops) == 4 and len(set(map(id, loops))) == 1
+    assert not loops[0].is_closed()

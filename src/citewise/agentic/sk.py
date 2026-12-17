@@ -6,7 +6,6 @@ conflicts with the Foundry SDK 2.x used by the `foundry` backend (ADR 0003).
 
 from __future__ import annotations
 
-import asyncio
 from typing import Annotated
 
 from citewise.agentic import (
@@ -14,6 +13,7 @@ from citewise.agentic import (
     SEARCH_TOOL_DESCRIPTION,
     SEARCH_TOOL_NAME,
     SourceLedger,
+    _loop,
     parse_draft,
 )
 from citewise.llm import AnswerError, Draft
@@ -70,7 +70,7 @@ class SemanticKernelRunner:
 
     def run(self, question: str, ledger: SourceLedger) -> Draft:
         try:
-            text = asyncio.run(self._run(question, ledger))
+            text = _loop.run(self._run(question, ledger))
         except Exception as exc:
             raise AnswerError(f"Semantic Kernel run failed: {type(exc).__name__}: {exc}") from exc
         return parse_draft(text)

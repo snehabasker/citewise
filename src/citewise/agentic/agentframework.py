@@ -6,7 +6,6 @@ its own numbering and search budget. Agent Framework runs the tool-call loop its
 
 from __future__ import annotations
 
-import asyncio
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict
@@ -16,6 +15,7 @@ from citewise.agentic import (
     SEARCH_TOOL_DESCRIPTION,
     SEARCH_TOOL_NAME,
     SourceLedger,
+    _loop,
     parse_draft,
 )
 from citewise.llm import AnswerError, Draft
@@ -50,7 +50,7 @@ class AgentFrameworkRunner:
 
     def run(self, question: str, ledger: SourceLedger) -> Draft:
         try:
-            text = asyncio.run(self._run(question, ledger))
+            text = _loop.run(self._run(question, ledger))
         except AnswerError:
             raise
         except Exception as exc:
