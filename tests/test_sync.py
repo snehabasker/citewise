@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
+from citewise.config import ROOT
 from citewise.search.azure import AzureSearchIndex, api_key_auth
 from citewise.sync import EmptySourceError, chunk_documents, read_markdown_blobs, sync_corpus
 
@@ -104,3 +105,48 @@ def test_function_package_contains_app_and_library(tmp_path):
     names = set(zipfile.ZipFile(mod.package(tmp_path / "function")).namelist())
     assert {"function_app.py", "host.json", "requirements.txt", "citewise/sync.py"} <= names
     assert "citewise/api.py" not in names
+
+
+def _function_app():
+    import importlib.util
+    import sys
+    import types
+
+    # azure.functions isn't installed in the dev venv: a minimal stand-in for the decorators.
+    fake = types.ModuleType("azure.functions")
+
+    class FunctionApp:
+        def __getattr__(self, name):
+            return lambda *a, **k: (lambda fn: fn)
+
+    fake.FunctionApp = FunctionApp
+    fake.AuthLevel = types.SimpleNamespace(FUNCTION="function")
+    fake.EventGridEvent = fake.TimerRequest = fake.HttpRequest = fake.HttpResponse = object
+    sys.modules.setdefault("azure.functions", fake)
+    spec = importlib.util.spec_from_file_location("function_app",
+                                                  ROOT / "functions" / "function_app.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_only_markdown_in_the_corpus_container_triggers_a_sync():
+    is_change = _function_app().is_corpus_change
+    subject = "/blobServices/default/containers/corpus/blobs/travel-expenses.md"
+    assert is_change("Microsoft.Storage.BlobCreated", subject, "corpus")
+    assert is_change("Microsoft.Storage.BlobDeleted", subject, "corpus")
+    assert not is_change("Microsoft.Storage.BlobTierChanged", subject, "corpus")
+    assert not is_change("Microsoft.Storage.BlobCreated",
+                         "/blobServices/default/containers/function-releases/blobs/a.md",
+                         "corpus")
+    assert not is_change("Microsoft.Storage.BlobCreated",
+                         "/blobServices/default/containers/corpus/blobs/notes.txt", "corpus")
+
+
+def test_event_subscription_targets_the_trigger_and_filters_like_the_code():
+    bicep = (ROOT / "infra" / "eventgrid.bicep").read_text(encoding="utf-8")
+    assert "/functions/corpus_changed'" in bicep
+    assert "'Microsoft.Storage.BlobCreated', 'Microsoft.Storage.BlobDeleted'" in bicep
+    assert "subjectEndsWith: '.md'" in bicep
+    assert set(_function_app().CORPUS_EVENTS) == {"Microsoft.Storage.BlobCreated",
+                                                  "Microsoft.Storage.BlobDeleted"}

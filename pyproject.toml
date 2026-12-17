@@ -1,6 +1,6 @@
 [project]
 name = "citewise"
-version = "0.1.0"
+version = "0.2.0"
 description = "Grounded policy Q&A with citations on Azure AI Search + Azure OpenAI (local-first, eval-gated)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -15,6 +15,14 @@ dependencies = [
 
 [project.optional-dependencies]
 azure = ["azure-identity>=1.17", "azure-storage-blob>=12.20"]
+# Foundry SDK 2.x + Microsoft Agent Framework + Azure Monitor tracing (the main environment).
+foundry = [
+    "azure-ai-projects>=2.12",
+    "agent-framework-core>=1.28",
+    "azure-monitor-opentelemetry>=1.6",
+]
+# Semantic Kernel: separate venv, it pins azure-ai-projects<2 (ADR 0003).
+sk = ["semantic-kernel>=1.48"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
@@ -34,6 +42,7 @@ addopts = "-q"
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+extend-exclude = [".venv-sk"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]

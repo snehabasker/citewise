@@ -1,0 +1,7 @@
+// Prompt Shields unavailable: the app fails closed (refuses), so this is both an outage and
+// a control that's not protecting anything. 5+ errors in the lookback.
+AppTraces
+| where tostring(Properties.event) == "shield_error"
+| summarize Errors = count(), LastSeen = max(TimeGenerated),
+            SampleError = take_any(tostring(Properties.error)) by AppRoleName
+| where Errors >= 5

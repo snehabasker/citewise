@@ -1,0 +1,10 @@
+// Repeated jailbreak attempts from one caller: 3+ Prompt Shields blocks in the lookback.
+// Source: citewise security events (src/citewise/events.py) via App Insights -> AppTraces.
+AppTraces
+| where tostring(Properties.event) == "prompt_attack"
+| extend Client = tostring(Properties.client), Question = tostring(Properties.question)
+| summarize Attempts = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+            Samples = make_set(Question, 5) by Client, AppRoleName
+| where Attempts >= 3
+| extend ClientIP = iff(Client matches regex @"^\d{1,3}(\.\d{1,3}){3}$", Client, ""),
+         ClientAccount = iff(Client contains "@", Client, "")

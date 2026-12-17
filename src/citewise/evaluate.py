@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from citewise.answer import ask
+from citewise.answer import Answer, ask
 from citewise.llm import Answerer
 from citewise.search import Searcher
 
@@ -52,14 +53,19 @@ def _norm(text: str) -> str:
 
 def evaluate(
     cases: list[Case],
-    searcher: Searcher,
-    answerer: Answerer,
+    searcher: Searcher | None = None,
+    answerer: Answerer | None = None,
     top_k: int = 5,
     min_coverage: float = 0.5,
+    ask_fn: Callable[[str], Answer] | None = None,
 ) -> dict:
+    """`ask_fn` (e.g. `Pipeline.ask`) overrides the fixed searcher + answerer pipeline."""
+    if ask_fn is None:
+        def ask_fn(q: str) -> Answer:
+            return ask(q, searcher, answerer, top_k, min_coverage)
     rows = []
     for case in cases:
-        ans = ask(case.question, searcher, answerer, top_k, min_coverage)
+        ans = ask_fn(case.question)
         cited = [c.chunk_id for c in ans.citations]
         rank = next((i for i, cid in enumerate(ans.retrieved, 1) if cid in case.gold), None)
         if case.answerable:
@@ -75,6 +81,7 @@ def evaluate(
             "refused": ans.refused, "reason": ans.reason, "retrieved": ans.retrieved,
             "cited": cited, "gold": case.gold, "gold_rank": rank, "cited_gold": cited_gold,
             "contains": contains, "correct": correct,
+            "flagged_sources": ans.flagged_sources,
         })
 
     ans_rows = [r for r in rows if r["answerable"]]

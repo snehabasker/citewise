@@ -1,7 +1,10 @@
 """Azure Functions (Python v2 model): keep the search index in sync with the corpus container.
 
-Thin wrapper: all logic lives in `citewise.sync`. Runs nightly, and on demand via
-POST /api/sync (function key). Identity-based: no storage or search keys.
+Thin wrapper: all logic lives in `citewise.sync`. Runs when a corpus blob is created or
+deleted (Event Grid system topic on the storage account, infra/eventgrid.bicep), nightly as
+a backstop, and on demand via POST /api/sync (function key). Identity-based: no storage or
+search keys. Each run is a full sync with pruning, so it is idempotent: a duplicate or
+out-of-order event re-applies the same state.
 """
 
 from __future__ import annotations
@@ -30,6 +33,26 @@ def _run() -> dict:
                          azure_index(Settings.from_env(load_file=False)))
     logging.info("citewise sync: %s", result)
     return result
+
+
+CORPUS_EVENTS = {"Microsoft.Storage.BlobCreated", "Microsoft.Storage.BlobDeleted"}
+
+
+def is_corpus_change(event_type: str, subject: str, container: str) -> bool:
+    """Only markdown blobs in the corpus container trigger a sync."""
+    return (event_type in CORPUS_EVENTS
+            and f"/containers/{container}/blobs/" in subject
+            and subject.endswith(".md"))
+
+
+@app.event_grid_trigger(arg_name="event")
+def corpus_changed(event: func.EventGridEvent) -> None:
+    container = os.environ.get("CORPUS_CONTAINER", "corpus")
+    if not is_corpus_change(event.event_type, event.subject or "", container):
+        logging.info("citewise: ignoring %s %s", event.event_type, event.subject)
+        return
+    logging.info("citewise: %s %s -> sync", event.event_type, event.subject)
+    _run()
 
 
 @app.timer_trigger(schedule="0 0 3 * * *", arg_name="timer", run_on_startup=False)

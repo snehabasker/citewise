@@ -6,7 +6,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY corpus ./corpus
-RUN pip install ".[azure]" && useradd --uid 10001 --no-create-home app
+RUN pip install ".[azure,foundry]" && useradd --uid 10001 --no-create-home app
 
 USER app
 ENV CITEWISE_CORPUS_DIR=/app/corpus

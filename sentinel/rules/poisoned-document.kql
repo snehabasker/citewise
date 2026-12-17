@@ -1,0 +1,7 @@
+// A retrieved policy chunk carries an indirect prompt injection (Prompt Shields document
+// attack). One alert per chunk: the fix is in the corpus, not with the people who asked.
+AppTraces
+| where tostring(Properties.event) == "document_attack"
+| extend ChunkId = tostring(Properties.chunk_id), Client = tostring(Properties.client)
+| summarize Hits = count(), DistinctCallers = dcount(Client), FirstSeen = min(TimeGenerated),
+            LastSeen = max(TimeGenerated) by ChunkId, AppRoleName
