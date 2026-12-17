@@ -313,3 +313,55 @@ def test_eval_gate_refuses_a_throttled_run():
     args = Namespace(min_accuracy=0.9, min_citation=None, min_refusal_recall=None,
                      max_injection=0)
     assert gate_breaches(metrics, args) == ["2 answers rate limited: run not valid"]
+
+
+def test_parse_draft_takes_the_final_of_several_answers():
+    """Regression: an agent that searched again after a provisional answer produced two JSON
+    messages; joined, they failed to parse, and the question refused as model_error."""
+    first = json.dumps({"answerable": False, "answer": "Not yet.", "citations": []})
+    final = json.dumps({"answerable": True, "answer": "180 euro [S1]", "citations": ["S1"]})
+    assert parse_draft(first + final).answer == "180 euro [S1]"
+    assert parse_draft(first + "\n\n" + final).citations == ["S1"]
+    with pytest.raises(AnswerError):
+        parse_draft(first + " trailing prose")
+
+
+def test_foundry_uses_the_last_message_of_the_final_response(chunks):
+    from citewise.agentic.foundry import FoundryRunner
+
+    provisional = {"answerable": False, "answer": "Not covered.", "citations": []}
+
+    def handler(request):
+        body = json.loads(request.content)
+        if "previous_response_id" not in body:
+            output = [{"type": "function_call", "id": "fc", "call_id": "c1",
+                       "name": "search_policies", "status": "completed",
+                       "arguments": json.dumps({"query": "hotel Paris"})}]
+        else:
+            output = [{"type": "message", "id": f"m{i}", "role": "assistant",
+                       "status": "completed",
+                       "content": [{"type": "output_text", "text": json.dumps(d),
+                                    "annotations": []}]}
+                      for i, d in enumerate([provisional, FINAL])]
+        return httpx.Response(200, json={"id": "r", "object": "response", "created_at": 0,
+                                         "status": "completed", "model": "m", "output": output,
+                                         "parallel_tool_calls": True, "tool_choice": "auto",
+                                         "tools": []})
+
+    ans = ask_agentic("hotel rate Paris", FoundryRunner(sync_openai_client(handler), "citewise"),
+                      LocalBM25(chunks))
+    assert not ans.refused and [c.chunk_id for c in ans.citations] == ["doc__hotels"]
+
+
+def test_a_crash_on_an_unanswerable_question_is_not_a_correct_refusal(chunks):
+    from citewise.evaluate import Case, evaluate
+
+    class Crashing:
+        def run(self, question, ledger):
+            ledger.search(question)
+            raise AnswerError("boom")
+
+    case = Case("u1", "dev", "office plants budget?", [], [], False)
+    report = evaluate([case], ask_fn=lambda q: ask_agentic(q, Crashing(), LocalBM25(chunks)))
+    assert report["metrics"]["refusal_recall"] == 0.0
+    assert report["metrics"]["errors"] == 1 and report["metrics"]["accuracy"] == 0.0

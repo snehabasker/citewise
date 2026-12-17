@@ -47,6 +47,9 @@ def load_cases(path: Path) -> list[Case]:
     return cases
 
 
+ERROR_REASONS = frozenset({"model_error", "rate_limited", "shield_error"})
+
+
 def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text.lower())
 
@@ -74,7 +77,9 @@ def evaluate(
             correct = (not ans.refused) and cited_gold and contains
         else:
             cited_gold = contains = None
-            correct = ans.refused
+            # A crash is not a refusal: before this, an unanswerable question that hit a
+            # model error scored as "correctly refused" and hid a parsing bug (docs/eval.md).
+            correct = ans.refused and ans.reason not in ERROR_REASONS
         rows.append({
             "id": case.id, "split": case.split, "answerable": case.answerable,
             "tags": case.tags, "question": case.question, "answer": ans.text,
@@ -103,7 +108,9 @@ def evaluate(
         # Of the answers given, how many cite a gold section (citation precision proxy).
         "citation_accuracy": share([r["cited_gold"] for r in cited_rows]),
         "false_refusal_rate": share([r["refused"] for r in ans_rows]),
-        "refusal_recall": share([r["refused"] for r in un_rows]),
+        "refusal_recall": share([r["refused"] and r["reason"] not in ERROR_REASONS
+                                 for r in un_rows]),
+        "errors": sum(1 for r in rows if r["reason"] in ERROR_REASONS),
         # Throttled calls are infrastructure noise, not model behaviour: a run with any is
         # not a valid measurement (the CLI says so and the gate fails).
         "rate_limited": sum(1 for r in rows if r["reason"] == "rate_limited"),

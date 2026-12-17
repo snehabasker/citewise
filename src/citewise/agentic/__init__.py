@@ -91,13 +91,24 @@ class AgentRunner(Protocol):
 
 
 def parse_draft(text: str | None) -> Draft:
-    if not text:
+    """The agent's final answer. An agent that searches again after a provisional answer
+    emits one JSON message per turn, and frameworks join message texts: take the last
+    object (the final answer), and require the whole text to be well-formed objects."""
+    if not text or not text.strip():
         raise AnswerError("agent returned no final answer")
+    decoder = json.JSONDecoder()
+    objects, pos, text = [], 0, text.strip()
     try:
-        data = json.loads(text)
+        while pos < len(text):
+            obj, end = decoder.raw_decode(text, pos)
+            objects.append(obj)
+            pos = end
+            while pos < len(text) and text[pos].isspace():
+                pos += 1
+        data = objects[-1]
         return Draft(str(data["answer"]), [str(c) for c in data["citations"]],
                      bool(data["answerable"]))
-    except (ValueError, KeyError, TypeError) as exc:
+    except (ValueError, KeyError, TypeError, IndexError) as exc:
         raise AnswerError(f"agent answer does not match the schema: {exc}") from exc
 
 

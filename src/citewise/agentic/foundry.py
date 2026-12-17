@@ -90,7 +90,13 @@ class FoundryRunner:
                                   f"{getattr(resp, 'incomplete_details', None)}")
             calls = [item for item in resp.output if item.type == "function_call"]
             if not calls:
-                return parse_draft(resp.output_text)
+                # The last message is the final answer; earlier ones in the same response
+                # are provisional answers the agent gave before searching again.
+                messages = [item for item in resp.output if item.type == "message"]
+                if not messages:
+                    raise AnswerError("agent finished without a message")
+                text = "".join(getattr(c, "text", "") for c in messages[-1].content)
+                return parse_draft(text)
             outputs = []
             for call in calls:
                 if call.name != SEARCH_TOOL_NAME:
