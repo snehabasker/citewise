@@ -25,13 +25,16 @@ uncited answer all become a refusal with a machine-readable `reason`, never a gu
 |---|---|
 | **M1** core pipeline, local baseline, eval set, Azure clients (tested on mocks), API | done |
 | **M2** Bicep ([infra/main.bicep](infra/main.bicep)): AI Search, Azure OpenAI (EU Data Zone), Storage, Functions (Flex Consumption), Container Apps + ACR, App Insights; managed identity, local auth off. Index sync with pruning; Function app; Dockerfile | done; **deployed to Azure 2026-12-13** (Sweden Central) |
-| **M3** live deploy + Azure eval numbers ([runbook](docs/deploy.md)) | **done 2026-12-13**: index built by `sync-azure` and by the Function; API live on Container Apps; eval below. CI not yet |
+| **M3** live deploy + Azure eval numbers ([runbook](docs/deploy.md)) | **done 2026-12-13**: index built by `sync-azure` and by the Function; API served from Container Apps; eval below. CI not yet |
 | **M4** [EU AI Act assessment](docs/ai-act.md), [client proposal](proposal/proposal.md) + [estimate](proposal/estimate.csv) | done (draft) |
 
 Every Azure path has now run against live resources: AI Search (free tier, hybrid
 keyword + vector), Azure OpenAI (gpt-4.1-mini, text-embedding-3-small), Blob Storage,
 Functions (Flex Consumption, index sync), Container Apps (the `/ask` API), all with
 managed identity / Entra ID and local auth disabled.
+
+The Azure resources were deleted on 2026-12-18 to stop costs. The numbers below come
+from the live run; [docs/deploy.md](docs/deploy.md) redeploys everything from the Bicep.
 
 ## Results on Azure (2026-12-13)
 
