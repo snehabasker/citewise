@@ -19,6 +19,7 @@ azure = ["azure-identity>=1.17", "azure-storage-blob>=12.20"]
 foundry = [
     "azure-ai-projects>=2.12",
     "agent-framework-core>=1.28",
+    "agent-framework-openai>=1.19",  # OpenAIChatCompletionClient lives here, not in core
     "azure-monitor-opentelemetry>=1.6",
 ]
 # Semantic Kernel: separate venv, it pins azure-ai-projects<2 (ADR 0003).
