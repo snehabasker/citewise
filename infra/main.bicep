@@ -1,5 +1,5 @@
 // citewise: one resource group, identity-based end to end (local auth disabled where possible).
-//   Azure AI Search  ·  Azure OpenAI (chat + embeddings)  ·  Storage (corpus + Functions)
+//   Azure AI Search  ·  Foundry resource + project (chat, embeddings, agents, Prompt Shields)  ·  Storage (corpus + Functions)
 //   Functions (Flex Consumption, nightly/on-demand index sync)  ·  Container Apps (API) + ACR
 //   Log Analytics + Application Insights
 targetScope = 'resourceGroup'
@@ -28,6 +28,13 @@ param chatSku string = 'DataZoneStandard'
 @description('Lexical answerability gate for the Azure (hybrid + LLM) pipeline; 0.3 was chosen on the dev split (docs/eval.md).')
 param minCoverage string = '0.3'
 
+@description('Answer backend: azure = v1 fixed pipeline; foundry = hosted Foundry agent; agentframework = Agent Framework in the API container.')
+@allowed(['azure', 'foundry', 'agentframework'])
+param llmBackend string = 'foundry'
+
+@description('Screen questions and retrieved sources with Content Safety Prompt Shields.')
+param promptShields bool = true
+
 param chatModel string = 'gpt-4.1-mini'
 param chatModelVersion string = '2025-04-14'
 @description('Embedding deployment SKU. Sweden Central offers text-embedding-3-small only as DataZoneStandard or GlobalStandard (no regional Standard).')
@@ -38,7 +45,7 @@ param embedModel string = 'text-embedding-3-small'
 param embedModelVersion string = '1'
 
 @description('Deployment capacity in thousands of tokens per minute.')
-param chatCapacity int = 20
+param chatCapacity int = 100
 param embedCapacity int = 20
 
 @description('API container image. Leave the default for the first deploy, then push to ACR and redeploy.')
@@ -51,6 +58,7 @@ var names = {
   insights: '${prefix}-ai'
   search: '${prefix}-search-${suffix}'
   openai: '${prefix}-oai-${suffix}'
+  project: '${prefix}-project'
   storage: take('${prefix}st${suffix}', 24)
   registry: take('${prefix}acr${suffix}', 50)
   plan: '${prefix}-plan'
@@ -71,6 +79,8 @@ var roles = {
   tableDataContributor: '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3'
   acrPull: '7f951dda-4ed3-4680-a7ca-43fe172d538d'
   monitoringMetricsPublisher: '3913510d-42f4-4e42-8a64-420c390055eb'
+  azureAiUser: '53ca6127-db72-4b80-b1b0-d745d6d5456d'
+  cognitiveServicesUser: 'a97b65f3-24c7-4388-baec-2e87135dc908'
 }
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
@@ -110,19 +120,38 @@ resource search 'Microsoft.Search/searchServices@2023-11-01' = {
   }
 }
 
-resource openai 'Microsoft.CognitiveServices/accounts@2024-10-01' = {
+// Foundry resource. Was kind 'OpenAI' until v2; upgraded in place (same endpoint, same
+// deployments) so it can hold a Foundry project, hosted agents, evaluations and Content
+// Safety (Prompt Shields). See docs/adr/0003-foundry-upgrade-and-agent-frameworks.md.
+resource openai 'Microsoft.CognitiveServices/accounts@2025-06-01' = {
   name: names.openai
   location: location
-  kind: 'OpenAI'
+  kind: 'AIServices'
   sku: { name: 'S0' }
+  identity: { type: 'SystemAssigned' }
   properties: {
     customSubDomainName: names.openai
     disableLocalAuth: true
     publicNetworkAccess: 'Enabled'
+    allowProjectManagement: true
   }
 }
 
-resource chatDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = {
+resource project 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' = {
+  parent: openai
+  name: names.project
+  location: location
+  identity: { type: 'SystemAssigned' }
+  // One operation at a time on the account: a project created while the deployments are
+  // being updated fails with RequestConflict (seen on the first v2 deploy).
+  dependsOn: [embedDeployment]
+  properties: {
+    displayName: 'citewise'
+    description: 'Grounded policy Q&A: hosted agent, evaluations, tracing'
+  }
+}
+
+resource chatDeployment 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
   parent: openai
   name: chatModel
   sku: { name: chatSku, capacity: chatCapacity }
@@ -132,7 +161,7 @@ resource chatDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-1
 }
 
 // Deployments on one account must be created one at a time.
-resource embedDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = {
+resource embedDeployment 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
   parent: openai
   name: embedModel
   dependsOn: [chatDeployment]
@@ -220,6 +249,19 @@ resource idStorage 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
   }
 ]
 
+// Foundry agents (Azure AI User) and Content Safety / Prompt Shields (Cognitive Services User).
+resource idFoundry 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
+  for role in [roles.azureAiUser, roles.cognitiveServicesUser]: {
+    scope: openai
+    name: guid(openai.id, identity.id, role)
+    properties: {
+      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', role)
+      principalId: identity.properties.principalId
+      principalType: 'ServicePrincipal'
+    }
+  }
+]
+
 resource idAcr 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: registry
   name: guid(registry.id, identity.id, roles.acrPull)
@@ -263,6 +305,18 @@ resource meOpenAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+resource meFoundry 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
+  for role in [roles.azureAiUser, roles.cognitiveServicesUser]: {
+    scope: openai
+    name: guid(openai.id, deployerPrincipalId, role)
+    properties: {
+      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', role)
+      principalId: deployerPrincipalId
+      principalType: 'User'
+    }
+  }
+]
+
 resource meBlob 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: storage
   name: guid(storage.id, deployerPrincipalId, roles.blobDataContributor)
@@ -274,10 +328,13 @@ resource meBlob 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 // ---- shared app settings -----------------------------------------------------------------
+var projectEndpoint = 'https://${names.openai}.services.ai.azure.com/api/projects/${project.name}'
+var contentSafetyEndpoint = 'https://${names.openai}.cognitiveservices.azure.com/'
 var appEnv = [
   { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
   { name: 'CITEWISE_SEARCH', value: 'azure' }
-  { name: 'CITEWISE_LLM', value: 'azure' }
+  { name: 'CITEWISE_LLM', value: llmBackend }
+  { name: 'CITEWISE_PROMPT_SHIELDS', value: promptShields ? '1' : '0' }
   { name: 'CITEWISE_MIN_COVERAGE', value: minCoverage }
   { name: 'AZURE_SEARCH_ENDPOINT', value: 'https://${search.name}.search.windows.net' }
   { name: 'AZURE_SEARCH_INDEX', value: 'citewise-chunks' }
@@ -285,6 +342,8 @@ var appEnv = [
   { name: 'AZURE_OPENAI_ENDPOINT', value: openai.properties.endpoint }
   { name: 'AZURE_OPENAI_CHAT_DEPLOYMENT', value: chatDeployment.name }
   { name: 'AZURE_OPENAI_EMBED_DEPLOYMENT', value: embedDeployment.name }
+  { name: 'FOUNDRY_PROJECT_ENDPOINT', value: projectEndpoint }
+  { name: 'CONTENT_SAFETY_ENDPOINT', value: contentSafetyEndpoint }
   { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
   { name: 'APPLICATIONINSIGHTS_AUTHENTICATION_STRING', value: 'ClientId=${identity.properties.clientId};Authorization=AAD' }
 ]
@@ -382,11 +441,13 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
       scale: { minReplicas: 0, maxReplicas: 2 }
     }
   }
-  dependsOn: [idAcr, idSearchData, idOpenAi]
+  dependsOn: [idAcr, idSearchData, idOpenAi, idFoundry]
 }
 
 output searchEndpoint string = 'https://${search.name}.search.windows.net'
 output openaiEndpoint string = openai.properties.endpoint
+output projectEndpoint string = projectEndpoint
+output contentSafetyEndpoint string = contentSafetyEndpoint
 output chatDeployment string = chatDeployment.name
 output embedDeployment string = embedDeployment.name
 output storageBlobEndpoint string = storage.properties.primaryEndpoints.blob

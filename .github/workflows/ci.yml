@@ -1,0 +1,37 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests, lint, bicep (Foundry SDK + Agent Framework)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -e ".[dev,azure,foundry]"
+      - run: ruff check .
+      - run: pytest
+      - run: citewise check
+      - name: bicep build
+        run: |
+          az bicep install
+          for f in infra/main.bicep infra/sentinel.bicep infra/eventgrid.bicep; do
+            az bicep build --file "$f" --stdout > /dev/null
+          done
+
+  semantic-kernel:
+    name: Semantic Kernel backend (separate env, ADR 0003)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -e ".[dev,azure,sk]"
+      - run: pytest tests/test_agentic.py -k "sk or ledger"

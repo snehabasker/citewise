@@ -47,3 +47,31 @@ def test_estimate_totals_add_up():
     sd = math.sqrt(sum(((float(r["pessimistic_pd"]) - float(r["optimistic_pd"])) / 6) ** 2
                        for r in items))
     assert round(sd, 2) == float(total["pert_sd_pd"])
+
+
+def test_openai_account_is_a_foundry_resource_with_a_project():
+    # Upgraded in place (ADR 0003): same resource name, so the endpoint and deployments stay.
+    assert "kind: 'AIServices'" in BICEP
+    assert "kind: 'OpenAI'" not in BICEP
+    assert "allowProjectManagement: true" in BICEP
+    assert "Microsoft.CognitiveServices/accounts/projects@" in BICEP
+
+
+def test_app_identity_can_run_agents_and_prompt_shields():
+    block = BICEP.split("resource idFoundry", 1)[1].split("\nresource ", 1)[0]
+    assert "roles.azureAiUser" in block and "roles.cognitiveServicesUser" in block
+    assert "scope: openai" in block
+
+
+def test_trial_params_keep_the_live_settings():
+    params = (ROOT / "infra" / "trial.bicepparam").read_text(encoding="utf-8")
+    assert "using 'main.bicep'" in params
+    assert "chatSku = 'GlobalStandard'" in params
+    # No object ids or image digests baked into the public repo.
+    assert not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-", params)
+
+
+def test_deployed_api_defaults_to_the_foundry_agent_with_shields():
+    assert "param llmBackend string = 'foundry'" in BICEP
+    assert "param promptShields bool = true" in BICEP
+    assert "{ name: 'CITEWISE_LLM', value: llmBackend }" in BICEP

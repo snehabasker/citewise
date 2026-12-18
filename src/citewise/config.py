@@ -33,6 +33,11 @@ class Settings:
     azure_openai_chat_deployment: str = "gpt-4.1-mini"
     azure_openai_embed_deployment: str = "text-embedding-3-small"
     embed_dims: int = 1536
+    foundry_project_endpoint: str | None = None
+    foundry_agent_name: str = "citewise"
+    content_safety_endpoint: str | None = None
+    prompt_shields: bool = False
+    agent_min_coverage: float = 0.0  # lexical gate for agentic backends; choose on dev
 
     @classmethod
     def from_env(cls, load_file: bool = True) -> Settings:
@@ -61,4 +66,10 @@ class Settings:
                 "AZURE_OPENAI_EMBED_DEPLOYMENT", d.azure_openai_embed_deployment
             ),
             embed_dims=int(_get("AZURE_OPENAI_EMBED_DIMS", str(d.embed_dims))),
+            foundry_project_endpoint=_get("FOUNDRY_PROJECT_ENDPOINT"),
+            foundry_agent_name=_get("FOUNDRY_AGENT_NAME", d.foundry_agent_name),
+            content_safety_endpoint=_get("CONTENT_SAFETY_ENDPOINT"),
+            prompt_shields=_get("CITEWISE_PROMPT_SHIELDS", "0") == "1",
+            agent_min_coverage=float(_get("CITEWISE_AGENT_MIN_COVERAGE",
+                                          str(d.agent_min_coverage))),
         )
